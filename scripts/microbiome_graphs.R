@@ -12,7 +12,22 @@ library(ggtext)
 library(phyloseq)
 library(pairwiseAdonis)
 
-setwd("/mnt/md0/lauren_microbiome/")
+======================================================
+  # Output directories
+  # ======================================================
+output_dir  <- "/mnt/md0/lauren_microbiome/Results"
+fig_dir     <- file.path(output_dir, "Figures")
+table_dir   <- file.path(output_dir, "Tables")
+
+# Create directories if they don't exist
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(table_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Optional subfolders
+#dir.create(file.path(table_dir, "original_analysis"),
+#           recursive = TRUE,
+ #          showWarnings = FALSE)
 
 #change path to directory containing data
 path <- "~/BIOL589/Final_project/Data"
@@ -22,9 +37,9 @@ list.files(path)
 
 ######### READ IN FILES ##########
 #point to data
-otu.file = "~/BIOL589/Final_project/Data/otu_for_phyloseq_FIRST_RUN.csv"
-tax.file = "~/BIOL589/Final_project/Data/tax_for_phyloseq_FIRST_RUN.csv"
-sam.file = "~/BIOL589/Final_project/Data/sample_data_for_phyloseq_FIRST_RUN.csv"
+otu.file = "~/Results/Tables/otu_for_phyloseq_FIRST_RUN.csv"
+tax.file = "~/Results/Tables/tax_for_phyloseq_FIRST_RUN.csv"
+sam.file = "~/Results/Tables/sample_data_for_phyloseq_FIRST_RUN.csv"
 
 #make OTUs formatted for phyloseq final form must be numeric matrix
 otu_file <- fread(otu.file, header = T)
@@ -136,7 +151,10 @@ alpha_plot_simp <- ggplot(simpson_div, mapping = aes(x = Timepoint, y = Simpson)
   theme_classic()
 
 alpha <- alpha_plot + alpha_plot_simp + plot_layout(guides = "collect", ncol = 1) + plot_annotation(tag_levels = "A", title = "Alpha Diversity") 
-ggsave("figures/alpha_diversity.pdf", plot = alpha, width = 8, height = 6)
+ggsave(file.path(fig_dir, "alpha_diversity.pdf"),
+       plot = alpha,
+       width = 8,
+       height = 6)
 
 
 #write.csv(data.alpha, file = "tables/alpha_diversity_estimates.csv")
@@ -198,13 +216,20 @@ model.names <- c("interaction", "factor")
 
 AICcmodavg::aictab(model.set, modnames = model.names)
 
-write.csv(as.data.frame(s2[[1]]), file = "tables/shannon_ANOVA_manuscript.csv")
+write.csv(as.data.frame(s2[[1]]),
+          file = file.path(table_dir,
+                           "shannon_ANOVA_manuscript.csv"),
+          row.names = TRUE)
 
 #run two-way anova
 res.aov <- aov(Simpson ~ Group + Timepoint + Pollen, data = simpson_div)
 s <- summary(res.aov)
 s
-write.csv(as.data.frame(s[[1]]), file = "tables/simpson_ANOVA_manuscript.csv")
+
+write.csv(as.data.frame(s[[1]]),
+          file = file.path(table_dir,
+                           "simpson_ANOVA_manuscript.csv"),
+          row.names = TRUE)
 
 
 qqnorm(simpson_div$Simpson, pch = 1, frame = FALSE)
@@ -254,7 +279,10 @@ beta_pollen = plot_ordination(ps.prop, ord.pcoa.bray, color="Pollen") +
 
 beta_group + beta_time + beta_pollen + plot_annotation(title = "Beta Diversity (Bray PCoA)")
 beta <- beta_group + beta_time + plot_annotation(title = "Beta Diversity (Bray PCoA)")
-ggsave("figures/beta_diversity.pdf", plot = beta, width = 12, height = 5.5)
+ggsave(file.path(fig_dir, "beta_diversity.pdf"),
+       plot = beta,
+       width = 12,
+       height = 5.5)
 
 #design
 #samdf %>% group_by(Se)%>%summarise(n())
@@ -283,7 +311,10 @@ permutest(betatp)
 mil_result <- adonis2(braydist.1 ~ Group + Timepoint + Pollen, data = sampledf.1, permutations = 10000, by = "terms" )
 mil_result
 
-write.csv(as.data.frame(mil_result), file = "tables/beta_div_PERMANOVA_Manuscript.csv")
+write.csv(as.data.frame(mil_result),
+          file = file.path(table_dir,
+                           "beta_div_PERMANOVA_Manuscript.csv"))
+
 #pairwise.adonis2(braydist.1 ~ Group * Timepoint * Pollen, data = sampledf.1, by = "terms")
 
 pairwise.perm.manova(braydist.1,c(sampledf.1$Group), p.method = "BH")
@@ -371,7 +402,11 @@ ps.prop_gen <- tax_glom(ps.prop, taxrank = "Genus")
 ps.prop_fam <- tax_glom(ps.prop, taxrank = "Family")
 
 ldf <- psmelt(ps.prop_spp)
-write.csv(ldf, file = "tables/species_abundance_values_bee.csv", row.names = F)
+write.csv(ldf,
+          file = file.path(table_dir,
+                           "species_abundance_values_bee.csv"),
+          row.names = FALSE)
+
 gdf <- psmelt(ps.prop_gen)
 fdf <- psmelt(ps.prop_fam)
 
@@ -451,7 +486,10 @@ pct <- ggplot(data = subset(for_gg, !is.na(Species) & Species != "Other (<1%)"),
 spp <- pct + scale_colour_brewer(palette = "Paired") + scale_fill_brewer(palette = "Paired")
 spp_l <- spp + ggtitle("Relative Abundance of Bacterial Species") 
 spp_l
-ggsave("figures/relative_abundance.pdf", plot = spp_l, width = 7, height = 4)
+ggsave(file.path(fig_dir, "relative_abundance.pdf"),
+       plot = spp_l,
+       width = 7,
+       height = 4)
 
 
 
@@ -513,11 +551,27 @@ BCD
 
 hb_microplot <- alpha_plot + beta_group + beta_time + bi_plot + plot_layout(design = desi) + plot_annotation(tag_levels = "a")
  
-ggsave(plot = hb_microplot, filename = "figures/bee_microbiome_manuscript.pdf", width = 14, height = 5.75)
-ggsave(plot = hb_microplot, filename = "figures/bee_microbiome_manuscript.png", width = 14.5, height = 5.75, dpi = 300)
-ggsave(plot = hb_microplot, filename = "figures/bee_microbiome_manuscript.tiff", width = 14.5, height = 6, dpi = 300)
+ggsave(plot = hb_microplot,
+       filename = file.path(fig_dir, "bee_microbiome_manuscript.pdf"),
+       width = 14,
+       height = 5.75)
 
-write.csv(res_simple_rl, file = "tables/Differential_Abundance_Results_table.csv", row.names = F)
+ggsave(plot = hb_microplot,
+       filename = file.path(fig_dir, "bee_microbiome_manuscript.png"),
+       width = 14.5,
+       height = 5.75,
+       dpi = 300)
+
+ggsave(plot = hb_microplot,
+       filename = file.path(fig_dir, "bee_microbiome_manuscript.tiff"),
+       width = 14.5,
+       height = 6,
+       dpi = 300)
+
+write.csv(res_simple_rl,
+          file = file.path(table_dir,
+                           "Differential_Abundance_Results_table.csv"),
+          row.names = FALSE)
 
 # #Deseq doesnt like the parentheses in the factors
 # ps@sam_data$Se <- gsub("Se\\(-\\)","Se-",  ps@sam_data$Se)
@@ -577,7 +631,17 @@ hm <- pheatmap(as.matrix(ntdf.diff), cluster_rows=T, show_rownames=T, show_colna
          cluster_cols=T, annotation_col=df, labels_row = sig_dif_taxa$max_annotation)
 #dev.off()
 
-ggsave(plot = hm, "figures/heatmap_DA.pdf", width = 8, height = 6)
+pdf(file.path(fig_dir, "heatmap_DA.pdf"),
+    width = 8,
+    height = 6)
+pheatmap(as.matrix(ntdf.diff),
+         cluster_rows = TRUE,
+         show_rownames = TRUE,
+         show_colnames = FALSE,
+         cluster_cols = TRUE,
+         annotation_col = df,
+         labels_row = sig_dif_taxa$max_annotation)
+dev.off()
 
 
 ####### Relative abundance of specific taxa ##########
@@ -592,15 +656,25 @@ stat.test <- subset(ldfh) %>%
   adjust_pvalue(method = "BH") %>%
   add_significance()
 
-write.csv(stat.test, file = "tables/original_analysis/diff_abun_ANOVA_p.adj.csv")
+write.csv(stat.test,
+          file = file.path(table_dir,
+                           "original_analysis",
+                           "diff_abun_ANOVA_p.adj.csv"))
 
 
 #only test the ones that were significant after p-adjustment from anova. also, only pay attention to the factors that were significant.
 tow <- subset(ldfh, Species == "Bifidobacterium asteroides") %>% tukey_hsd(Abundance ~ Timepoint)
 tow2 <- subset(ldfh, Species == "Bombella intestini") %>% tukey_hsd(Abundance ~ Group)
 
-write.csv(tow, file = "tables/original_analysis/diff_abun_BIF_ASTEROIDES_TUKEY.csv")
-write.csv(tow2, file = "tables/original_analysis/diff_abun_BOM_INTESTINI_TUKEY.csv")
+write.csv(tow,
+          file = file.path(table_dir,
+                           "original_analysis",
+                           "diff_abun_BIF_ASTEROIDES_TUKEY.csv"))
+
+write.csv(tow2,
+          file = file.path(table_dir,
+                           "original_analysis",
+                           "diff_abun_BOM_INTESTINI_TUKEY.csv"))
 
 
 rel_abun_plot <- ggplot(ldfh, mapping = aes(x = Timepoint, y = Abundance, fill = Group, shape = Pollen)) + 
@@ -611,7 +685,10 @@ rel_abun_plot <- ggplot(ldfh, mapping = aes(x = Timepoint, y = Abundance, fill =
    #+ stat_compare_means()
 rel_abun_plot
 
-ggsave(plot = rel_abun_plot, filename = "figures/rel_abun_top_tax_updated.pdf", width = 11, height = 6)
+ggsave(plot = rel_abun_plot,
+       filename = file.path(fig_dir, "rel_abun_top_tax_updated.pdf"),
+       width = 11,
+       height = 6)
 
 
 # #make plot
@@ -629,6 +706,6 @@ ggsave(plot = rel_abun_plot, filename = "figures/rel_abun_top_tax_updated.pdf", 
 #   split_plot(by = Species)  |>
 #   #add(patchwork::plot_annotation(title = "Day 7: Expression of Ferritin Domain-Containing Genes",
 #   #                               theme = theme(plot.title = element_text(size = 9)))) |>
-#   save_plot("/mnt/md0/lauren_microbiome/figures/abundant_taxa_Lauren.pdf")
+#   save_plot(file.path(fig_dir, "abundant_taxa_Lauren.pdf"))
 
 
